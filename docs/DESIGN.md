@@ -192,7 +192,8 @@ Adding a keyboard:
   right before the cursor: candidates for the longest run first (한국어 -> 韓國語), then shorter ones down to the
   last syllable (語 for 어), as in the usual Korean IMEs. Text comes from the field's
   `ImSurroundingText` / `ImCursorPosition` (the Hangul engine already relies on them).
-- **Candidate bar**: over the format bar, Hanja with its meaning ("옳을 가"), numbered; ‹ › page. Physical keys
+- **Candidate bar**: over the format bar, Hanja with its meaning ("옳을 가"), numbered; ‹ › page. A page has
+  fewer candidates while the 옛 button is shown, so › stays clear of it. Physical keys
   while it is open: 1-9 pick, Left/Right/Space/Tab page, Esc closes, any other key closes it and types.
 - **Replacement**: an input-method commit replacing the syllables before the cursor (`setCommitString(hanja,
   -len, len)`) or the selection; the Hangul engine sees a non-jamo commit and ends its syllable.

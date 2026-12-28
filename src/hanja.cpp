@@ -541,7 +541,10 @@ Item {
     // Cells as wide as their word (食べます, 中国人), pages filled greedily to the room on the bar.
     FontMetrics { id: fm; font.pixelSize: 32 }
     function cellWidth(c) { return Math.min(420, Math.max(144, Math.ceil(fm.advanceWidth(c.h)) + 32)); }
-    readonly property real room: Math.max(300, width - 152 - 76 - 12 - 16 - 2 * (56 + 6))
+    // 옛 (OldPalette in hangul.cpp, above this item) covers the 88 px left of the button while Old Hangul is on: the
+    // row, with its next-page arrow at the end, stops before it.
+    readonly property real oldButton: hangul.old ? 76 + 12 : 0
+    readonly property real room: Math.max(300, width - 152 - 76 - 12 - 16 - 2 * (56 + 6) - oldButton)
     readonly property var pages: {
         const out = [0];
         let used = 0;
@@ -655,6 +658,7 @@ void attachBar(QQuickItem *bar, const char *where) {
     bar->setProperty("_hanjaBar", true);
     auto *ctx = new QQmlContext(eng->rootContext(), bar);
     ctx->setContextProperty(QStringLiteral("hanja"), g_map);
+    ctx->setContextProperty(QStringLiteral("hangul"), rmpplang::hangulState());   // "old": the 옛 button is shown
     QQmlComponent comp(eng);
     comp.setData(QByteArray(kHanjaQml), QUrl(QStringLiteral("qrc:/hanja/HanjaBar.qml")));
     QObject *o = comp.beginCreate(ctx);

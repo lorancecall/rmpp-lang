@@ -31,6 +31,7 @@ void reloadScreenLayout(const QStringList &layouts);
 
 // Hangul composition (hangul.cpp), used by add-ons with input=compose:hangul: started once at startup.
 void hangulInit();
+QObject *hangulState();                  // the keyboard state the QML binds to (hangul.cpp)
 QQuickItem *keyboardBar();               // bar over keyboards without the format bar (hangul.cpp)
 
 // Conversion (hanja.cpp): an add-on's convert= kind ("hanja", "" = none) and the absolute path of its convert_dict.
