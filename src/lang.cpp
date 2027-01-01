@@ -773,7 +773,7 @@ public:
     using QObject::QObject;
 protected:
     bool eventFilter(QObject *obj, QEvent *ev) override {
-        if (obj != QGuiApplication::focusObject()) return false;
+        if (ownSend || obj != QGuiApplication::focusObject()) return false;
         if (ev->type() == QEvent::KeyPress) {
             auto *k = static_cast<QKeyEvent *>(ev);
             const auto mods = k->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier);
@@ -783,7 +783,9 @@ protected:
             if (out.isEmpty()) return false;
             QInputMethodEvent im;
             im.setCommitString(out);
+            ownSend = true;   // already mapped: '/' typed as '.' must not become the letter on the '.' key
             QCoreApplication::sendEvent(obj, &im);
+            ownSend = false;
             return true;
         }
         if (ev->type() == QEvent::InputMethod) {
@@ -800,6 +802,9 @@ protected:
         }
         return false;
     }
+
+private:
+    bool ownSend = false;
 };
 
 // ---- Settings > Languages ----

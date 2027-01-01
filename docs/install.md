@@ -76,6 +76,8 @@ ADDONS="ko ru" sh deploy.sh rmpp       # development install over ssh (host alia
 sh deploy.sh rmpp --remove             # remove it again
 ```
 
+`SDK=/path/to/sdk sh tests/host/run.sh` runs the typing tests on a Linux PC (needs `g++` and `uv`; about two minutes).
+
 Where the files go on the Paper Pro:
 
 | Path | What |

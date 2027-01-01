@@ -2,11 +2,11 @@
 
 rmpp-lang is one add-on for the languages used on the reMarkable Paper Pro (OS 3.29, Qt 6.10.3). It grows out of
 rmpp-korean. The core is language-neutral (English and the typed-text font only); every language, Korean
-included, is an add-on in `languages/<code>/` that the user picks when installing. The Korean keyboard moves in
-unchanged (its composition engine lives in the core, the add-on turns it on). Japanese and Chinese get fonts first;
-their keyboards need conversion input methods and come later.
+included, is an add-on in `languages/<code>/` that the user picks when installing. The composition engine and the
+conversion (Hanja, kana, pinyin) live in the core; an add-on's manifest turns them on.
 
-Status: prototype on branch `feature/rmpp-lang` (this document, `src/lang.cpp`, `qml/`, `tools/`).
+Status: released, as the package `rmpp-lang` and one package `rmpp-lang-<code>` per language. Add-ons: Korean,
+Japanese, Chinese, Russian, Bulgarian.
 
 ## Goals
 
@@ -50,7 +50,7 @@ font.ko=NanumMyeongjo    # family for Korean; empty or missing = the device defa
 font.ja=
 font.zh=
 font.latin=              # typed Latin text (experimental)
-latin.replaces=reMarkable Sans   # which of xochitl's document families font.latin replaces
+latin.replaces=reMarkable Serif Small   # which of xochitl's document families font.latin replaces (the default)
 ```
 
 ### state.json (contract for rmpp-hwr)
@@ -137,8 +137,8 @@ A per-script fallback cannot change Latin (the family has those glyphs), so rmpp
   the replacement (xochitl sets the application font from its own code). Not usable.
 - Now: only `QTextLayout::setFont` called from xochitl's code (the canvas text layout; QML text goes through
   QtQuick and is not touched). New typed text showed in EB Garamond, the UI stayed reMarkable Sans.
-- `latin.replaces` lists the families replaced (default `reMarkable Sans`); the replacement is put first with the
-  original second, so missing glyphs still come from xochitl's font and the fallbacks.
+- `latin.replaces` lists the families replaced (comma-separated, default `reMarkable Serif Small`); the replacement
+  is put first with the original second, so missing glyphs still come from xochitl's font and the fallbacks.
 - Experimental and off by default (`font.latin` empty). It depends on xochitl internals (which function lays out
   canvas text) and has to be re-checked on every OS update.
 
@@ -188,13 +188,15 @@ Adding a keyboard:
 
 - **Trigger**: the 漢 button on the keyboard's format bar (or rmpp-lang's bar where there is none; shown while the input
   language has `convert=hanja`), or the Hanja key / F9 of a physical keyboard.
-- **What is converted**: the selection if there is one (a word of up to 8 syllables), else the Hangul syllables
-  right before the cursor: candidates for the longest run first (한국어 -> 韓國語), then shorter ones down to the
+- **What is converted**: the selection if there is one (a word of up to 16 characters; an old
+  syllable takes 2-3), else the Hangul syllables right before the cursor: candidates for the longest run first (한국어 -> 韓國語), then shorter ones down to the
   last syllable (語 for 어), as in the usual Korean IMEs. Text comes from the field's
   `ImSurroundingText` / `ImCursorPosition` (the Hangul engine already relies on them).
 - **Candidate bar**: over the format bar, Hanja with its meaning ("옳을 가"), numbered; ‹ › page. A page has
   fewer candidates while the 옛 button is shown, so › stays clear of it. Physical keys
   while it is open: 1-9 pick, Left/Right/Space/Tab page, Esc closes, any other key closes it and types.
+  Typing on the on-screen keyboard closes it too. A pick replaces nothing if the text, the cursor or the selection
+  changed since the lookup, or the field is gone.
 - **Replacement**: an input-method commit replacing the syllables before the cursor (`setCommitString(hanja,
   -len, len)`) or the selection; the Hangul engine sees a non-jamo commit and ends its syllable.
 - **Dictionary**: `languages/ko/dict/hanja.txt` from libhangul's `data/hanja/hanja.txt` (BSD-3-Clause, header
