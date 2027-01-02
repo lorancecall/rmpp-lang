@@ -137,7 +137,7 @@ Parsed parse(const std::vector<char16_t> &s) {
     }
     if (!p.cho && !p.jung) return p;
     if (i < n) {
-        if (!p.cho || !p.jung || !isConsonant(s[i]) || !(validFinal(s[i]) || s[i] >= 0x11A8)) return p;
+        if (!p.cho || !p.jung || !isConsonant(s[i]) || !validFinal(s[i])) return p;   // not ㄸ ㅃ ㅉ ㆅ ㅹ, initials
         p.jong = s[i++];
         if (i < n && isConsonant(s[i])) {
             char16_t f = combineFinal(p.jong, s[i]);

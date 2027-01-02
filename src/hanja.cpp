@@ -184,7 +184,8 @@ struct ReadingMap {
             if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
             const QString key = line.section(QLatin1Char('\t'), 0, 0);
             map.insert(key, line.section(QLatin1Char('\t'), 1).split(QLatin1Char(' '), Qt::SkipEmptyParts));
-            if (!key.startsWith(QLatin1Char('^'))) maxChunk = qMax(maxChunk, int(key.size()));
+            if (key.startsWith(QLatin1Char('^'))) continue;   // "^가": start-of-word order, not a letter typed
+            maxChunk = qMax(maxChunk, int(key.size()));
             if (!key.isEmpty() && key.at(0).unicode() < 0x80) latin = true;
         }
         qWarning("[hanja] reading table %s (%d entries)", qPrintable(p), int(map.size()));
@@ -336,6 +337,25 @@ struct Cand { QString hanja, meaning; int len; };
 QList<Cand> g_cands;
 int g_selFrom = 0, g_selLen = 0;    // replacement relative to the cursor, for a selection
 
+// The text around the cursor, as the field reports it.
+struct Around {
+    QString text, sel;
+    int cur = -1, anchor = -1;
+    bool operator==(const Around &o) const { return cur == o.cur && anchor == o.anchor && sel == o.sel && text == o.text; }
+};
+Around g_around;                    // what the candidates were looked up from
+Around aroundCursor(QObject *obj) {
+    QInputMethodQueryEvent q(Qt::ImSurroundingText | Qt::ImCursorPosition | Qt::ImAnchorPosition
+                             | Qt::ImCurrentSelection);
+    QCoreApplication::sendEvent(obj, &q);
+    Around a;
+    a.text = q.value(Qt::ImSurroundingText).toString();
+    a.sel = q.value(Qt::ImCurrentSelection).toString();
+    a.cur = q.value(Qt::ImCursorPosition).isValid() ? q.value(Qt::ImCursorPosition).toInt() : -1;
+    a.anchor = q.value(Qt::ImAnchorPosition).isValid() ? q.value(Qt::ImAnchorPosition).toInt() : a.cur;
+    return a;
+}
+
 void closeBar() {
     g_cands.clear();
     g_target = nullptr;
@@ -417,13 +437,9 @@ bool convert() {
     if (!conv.map.isEmpty() && !g_readings.load(conv.map)) return false;
     QObject *obj = QGuiApplication::focusObject();
     if (!obj) return false;
-    QInputMethodQueryEvent q(Qt::ImSurroundingText | Qt::ImCursorPosition | Qt::ImAnchorPosition
-                             | Qt::ImCurrentSelection);
-    QCoreApplication::sendEvent(obj, &q);
-    const QString text = q.value(Qt::ImSurroundingText).toString();
-    const QString sel = q.value(Qt::ImCurrentSelection).toString();
-    const int cur = q.value(Qt::ImCursorPosition).isValid() ? q.value(Qt::ImCursorPosition).toInt() : -1;
-    const int anchor = q.value(Qt::ImAnchorPosition).isValid() ? q.value(Qt::ImAnchorPosition).toInt() : cur;
+    const Around around = aroundCursor(obj);
+    const QString &text = around.text, &sel = around.sel;
+    const int cur = around.cur, anchor = around.anchor;
 
     QList<Cand> cands;
     g_selFrom = g_selLen = 0;
@@ -452,6 +468,7 @@ bool convert() {
     if (cands.isEmpty()) { closeBar(); return false; }
     g_cands = cands;
     g_target = obj;
+    g_around = around;
     QJsonArray arr;
     for (const Cand &c : cands) arr.append(QJsonObject{{"h", c.hanja}, {"m", c.meaning}});
     g_map->insert(QStringLiteral("cands"), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
@@ -460,16 +477,21 @@ bool convert() {
     return true;
 }
 
-void pick(int i) {
-    if (i < 0 || i >= g_cands.size()) return;
+// Replaces the text the candidates were looked up from; false if it is no longer there (field gone, cursor moved).
+bool pick(int i) {
+    if (i < 0 || i >= g_cands.size()) return false;
     const Cand c = g_cands.at(i);
-    QObject *obj = g_target ? g_target.data() : QGuiApplication::focusObject();
+    QObject *obj = g_target.data();
     closeBar();
-    if (!obj) return;
+    if (!obj || !(aroundCursor(obj) == g_around)) {
+        qWarning("[hanja] not replaced: the text or the cursor changed since the lookup");
+        return false;
+    }
     QInputMethodEvent im;
     if (c.len < 0) im.setCommitString(c.hanja, g_selFrom, g_selLen);
     else im.setCommitString(c.hanja, -c.len, c.len);
     QCoreApplication::sendEvent(obj, &im);
+    return true;
 }
 
 // The QML lays candidates out by their width and reports the current page: first index, size, number of pages.
@@ -487,7 +509,7 @@ void turnPage(int delta) {
 bool spaceConverts() {
     const Conv conv = currentConv();
     if (!conv.latin()) return false;
-    if (!g_cands.isEmpty()) { pick(pageStart()); return true; }
+    if (!g_cands.isEmpty() && pick(pageStart())) return true;
     return convert();
 }
 
@@ -503,6 +525,8 @@ protected:
             auto *im = static_cast<QInputMethodEvent *>(ev);
             if (im->commitString() == QLatin1String(" ") && im->preeditString().isEmpty() && im->replacementLength() == 0
                 && spaceConverts()) return true;
+            // Anything else typed on the on-screen keyboard: the bar goes away, as with physical keys.
+            if (!im->commitString().isEmpty() || !im->preeditString().isEmpty() || im->replacementLength() != 0) closeBar();
             return false;
         }
         if (ev->type() != QEvent::KeyPress || obj != QGuiApplication::focusObject()) return false;
