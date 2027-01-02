@@ -38,6 +38,16 @@ vellum add rmpp-lang-ja rmpp-lang-zh rmpp-lang-ru rmpp-lang-bg    # any of these
 - **All of rmpp-lang:** untick **Languages** in rmpp setup and press **Remove unticked installed**, or remove the
   language packages and the core together: `vellum del rmpp-lang-ko rmpp-lang` (add the other `rmpp-lang-<code>`
   you have).
+- **With Text objects or Handwriting recognition installed:** `rmpp-textobj` needs `rmpp-lang`, and `rmpp-hwr` needs
+  `rmpp-textobj`. While either is installed, the command above removes only the languages and the core stays ("World
+  updated, but the following packages are not removed"). Either keep the core, or remove them in the same command,
+  naming only the packages you have (a name that is not installed stops the command; a handwriting model
+  `rmpp-hwr-<lang>` needs `rmpp-hwr`, so list every model you have):
+
+  ```sh
+  vellum del rmpp-lang-ko rmpp-lang rmpp-textobj                          # with Text objects
+  vellum del rmpp-lang-ko rmpp-lang rmpp-textobj rmpp-hwr rmpp-hwr-ko     # with Handwriting recognition too
+  ```
 - **What stays:** your settings in `/home/root/.config/rmpp-lang` (languages, order, fonts chosen), the folder
   `/home/root/.local/share/rmpp-lang`, and fonts you added (`/home/root/.local/share/fonts/rmpp-lang`). Delete
   them by hand to start fresh, or

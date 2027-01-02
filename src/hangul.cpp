@@ -1242,6 +1242,7 @@ void init() {
 } // namespace
 
 void rmpplang::hangulInit() { init(); }
+QObject *rmpplang::hangulState() { return g_state; }
 
 // The bar over keyboards that have no format bar (see kKeyboardQml); nullptr until the keyboard was shown.
 QQuickItem *rmpplang::keyboardBar() {
